@@ -43,6 +43,7 @@ namespace TodoServerApp
                 .AddDefaultTokenProviders();
 
             builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+            builder.Services.AddScoped<IRecipeService, RecipeServiceInMemory>();
 
             var app = builder.Build();
 
