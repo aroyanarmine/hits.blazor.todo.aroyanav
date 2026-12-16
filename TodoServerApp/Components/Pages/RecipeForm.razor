@@ -1,5 +1,75 @@
 ﻿@page "/recipes/add"
+@page "/recipes/edit/{Id:int}"
+@rendermode InteractiveServer
+@inject IRecipeService? RecipeService
+@inject NavigationManager? NavManager
 
-<PageTitle>Новый рецепт</PageTitle>
-<h1>Новый рецепт</h1>
-<p>Здесь будет форма создания рецепта (видео 6)</p>
+<PageTitle>@(IsEdit ? "Редактировать рецепт" : "Новый рецепт")</PageTitle>
+<h1>@(IsEdit ? "Редактировать рецепт" : "Новый рецепт")</h1>
+
+<EditForm Model="RecipeItem" FormName="RecipeForm" OnValidSubmit="SaveRecipe">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger mb-3" />
+
+    <div class="mb-3">
+        <label class="form-label">Название</label>
+        <InputText class="form-control" @bind-Value="RecipeItem.Name" />
+        <ValidationMessage For="@(() => RecipeItem.Name)" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Описание</label>
+        <InputTextArea class="form-control" @bind-Value="RecipeItem.Description" rows="3" />
+        <ValidationMessage For="@(() => RecipeItem.Description)" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Дата в меню</label>
+        <InputDate class="form-control" @bind-Value="RecipeItem.PlannedDate" />
+    </div>
+
+    <div class="mb-3 form-check">
+        <InputCheckbox class="form-check-input" @bind-Value="RecipeItem.IsCooked" />
+        <label class="form-check-label">Приготовлено</label>
+    </div>
+
+    <button type="submit" class="btn btn-primary me-2">Сохранить</button>
+    <button type="button" class="btn btn-secondary" @onclick="Cancel">Отмена</button>
+</EditForm>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    // Магия Blazor SSR: заполняет объект данными из POST-запроса формы
+    [SupplyParameterFromForm]
+    public Recipe RecipeItem { get; set; } = new();
+
+    private bool IsEdit => Id > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEdit)
+        {
+            var existing = await RecipeService!.GetRecipeAsync(Id);
+            if (existing != null)
+            {
+                RecipeItem = existing;
+            }
+            else
+            {
+                NavManager?.NavigateTo("/recipes");
+            }
+        }
+    }
+
+    private async Task SaveRecipe()
+    {
+        await RecipeService!.SaveAsync(RecipeItem);
+        NavManager?.NavigateTo("/recipes");
+    }
+
+    private void Cancel()
+    {
+        NavManager?.NavigateTo("/recipes");
+    }
+}

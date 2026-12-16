@@ -3,11 +3,20 @@
 
 <PageTitle>Кулинарная книга</PageTitle>
 
-<h1>Мои рецепты</h1>
+<div class="hero">
+    <div>
+        <h1>Готовьте с удовольствием 🧡</h1>
+        <p>Собирайте рецепты, планируйте меню на неделю и находите блюда по ингредиентам — всё в одном месте.</p>
+        <a class="hero-btn" href="recipes/add">➕ Добавить рецепт</a>
+    </div>
+    <div class="hero-emoji">🍲</div>
+</div>
+
+<h2>Мои рецепты</h2>
 
 @if (Loading)
 {
-    <p>Загрузка...</p>
+    <p class="text-muted">Загрузка...</p>
 }
 else
 {
@@ -15,12 +24,21 @@ else
         @foreach (var recipe in Recipes)
         {
             <div class="col-4 mb-3">
-                <div class="card">
-                    <div class="card-header">@recipe.Name</div>
-                    <div class="card-body">
-                        <h5 class="card-title">@recipe.Description</h5>
-                        <p class="card-text">Добавлен: @recipe.CreatedDate.ToShortDateString()</p>
-                        <p class="card-text">Ингредиенты: @string.Join(", ", recipe.Ingredients.Select(i => i.Name))</p>
+                <div class="recipe-card">
+                    <div class="recipe-top">
+                        <div class="dish-icon">@DishEmoji(recipe.Name)</div>
+                        <h3 class="recipe-name">@recipe.Name</h3>
+                    </div>
+                    <p class="recipe-desc">@recipe.Description</p>
+                    <div class="chips">
+                        @foreach (var ing in recipe.Ingredients)
+                        {
+                            <span class="chip">@ing.Name</span>
+                        }
+                    </div>
+                    <div class="recipe-footer">
+                        <span class="recipe-date">📅 @recipe.CreatedDate.ToShortDateString()</span>
+                        <a class="link-more" href="@($"recipes/{recipe.Id}")">Подробнее →</a>
                     </div>
                 </div>
             </div>
@@ -38,4 +56,13 @@ else
         Recipes = await RecipeService!.GetRecipesAsync();
         Loading = false;
     }
+
+    string DishEmoji(string? name) => name switch
+    {
+        "Борщ" => "🥣",
+        "Оливье" => "🥗",
+        "Блины" => "🥞",
+        "Салат Цезарь" => "🥬",
+        _ => "🍽️"
+    };
 }

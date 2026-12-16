@@ -1,57 +1,83 @@
 ﻿@page "/recipes"
 @rendermode InteractiveServer
 @inject IRecipeService? RecipeService
+@inject IJSRuntime JSRuntime
 
 <PageTitle>Все рецепты</PageTitle>
 
-<h1>Все рецепты</h1>
+<div class="page-head">
+    <h1>Все рецепты</h1>
+    <a class="btn btn-primary" href="recipes/add">➕ Новый рецепт</a>
+</div>
 
-<div class="row m-2">
-    <div class="col-6">
-        <input class="form-control" placeholder="Поиск по ингредиенту..."
-               value="@Search" @oninput="OnSearch" />
-    </div>
+<div class="search-box">
+    <input placeholder="Поиск по ингредиенту..." value="@Search" @oninput="OnSearch" />
 </div>
 
 @if (Loading)
 {
-    <p>Загрузка...</p>
+    <p class="text-muted">Загрузка...</p>
 }
 else if (Recipes.Count == 0)
 {
-    <p class="text-muted m-2">Ничего не найдено</p>
+    <div class="alert alert-info">Ничего не найдено 🤔</div>
 }
 else
 {
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th>Название</th>
-                <th>Описание</th>
-                <th>Ингредиенты</th>
-                <th>Дата добавления</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var recipe in Recipes)
-            {
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
                 <tr>
-                    <td>@recipe.Name</td>
-                    <td>@recipe.Description</td>
-                    <td>@string.Join(", ", recipe.Ingredients.Select(i => i.Name))</td>
-                    <td>@recipe.CreatedDate.ToShortDateString()</td>
-                    <td><a href="@($"recipes/{recipe.Id}")">Подробнее</a></td>
+                    <th>Название</th>
+                    <th>Ингредиенты</th>
+                    <th>Дата добавления</th>
+                    <th>Статус</th>
+                    <th style="text-align:right">Действия</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var recipe in Recipes)
+                {
+                    <tr>
+                        <td class="cell-name">@recipe.Name</td>
+                        <td>
+                            <div class="chips" style="margin-bottom:0">
+                                @foreach (var i in recipe.Ingredients)
+                                {
+                                    <span class="chip">@i.Name</span>
+                                }
+                            </div>
+                        </td>
+                        <td class="text-muted">@recipe.CreatedDate.ToShortDateString()</td>
+                        <td>
+                            @if (recipe.IsCooked)
+                            {
+                                <span class="badge-pill badge-done">✔ Приготовлено</span>
+                            }
+                            else if (recipe.PlannedDate.HasValue)
+                            {
+                                <span class="badge-pill badge-plan">📅 @recipe.PlannedDate.Value.ToShortDateString()</span>
+                            }
+                            else
+                            {
+                                <span class="badge-pill badge-new">В коллекции</span>
+                            }
+                        </td>
+                        <td style="text-align:right; white-space:nowrap">
+                            <a class="btn btn-secondary btn-sm" href="@($"recipes/edit/{recipe.Id}")">Изменить</a>
+                            <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteRecipe(recipe.Id)">Удалить</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 }
 
 @code {
     bool Loading = true;
-    List<Recipe> All = new();          // полный список (для сброса поиска)
-    List<Recipe> Recipes = new();      // то, что сейчас показано в таблице
+    List<Recipe> All = new();
+    List<Recipe> Recipes = new();
     string Search = "";
 
     protected override async Task OnInitializedAsync()
@@ -64,13 +90,19 @@ else
     async Task OnSearch(ChangeEventArgs e)
     {
         Search = e.Value?.ToString() ?? "";
-        if (string.IsNullOrWhiteSpace(Search))
+        Recipes = string.IsNullOrWhiteSpace(Search)
+            ? All
+            : await RecipeService!.SearchByIngredientAsync(Search);
+    }
+
+    async Task DeleteRecipe(int id)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "Точно удалить этот рецепт?");
+        if (confirmed)
         {
-            Recipes = All;             // поле пустое — показываем все
-        }
-        else
-        {
-            Recipes = await RecipeService!.SearchByIngredientAsync(Search);
+            await RecipeService!.DeleteAsync(id);
+            All = await RecipeService.GetRecipesAsync();
+            Recipes = All;
         }
     }
 }

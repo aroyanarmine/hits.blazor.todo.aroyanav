@@ -1,5 +1,141 @@
 ﻿@page "/menu"
+@rendermode InteractiveServer
+@inject IRecipeService? RecipeService
 
-<PageTitle>Меню</PageTitle>
-<h1>Меню на неделю</h1>
-<p>Здесь будет составление меню (видео 6)</p>
+<PageTitle>Меню на неделю</PageTitle>
+
+<h1>📅 Меню на неделю</h1>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Добавить блюдо в меню</div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Выберите рецепт</label>
+                    <select class="form-control" @bind="SelectedRecipeId">
+                        <option value="0">-- Выберите --</option>
+                        @foreach (var recipe in AllRecipes)
+                        {
+                            <option value="@recipe.Id">@recipe.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Дата</label>
+                    <input type="date" class="form-control" @bind="SelectedDate" />
+                </div>
+                <button class="btn btn-primary" @onclick="AddToMenu">Добавить в меню</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Статистика</div>
+            <div class="card-body">
+                <p><strong>Всего рецептов:</strong> @AllRecipes.Count</p>
+                <p><strong>Запланировано:</strong> @MenuItems.Count</p>
+                <p><strong>Приготовлено:</strong> @AllRecipes.Count(r => r.IsCooked)</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (MenuItems.Any())
+{
+    <h2>Запланированные блюда</h2>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Дата</th>
+                <th>Рецепт</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in MenuItems.OrderBy(m => m.Date))
+            {
+                <tr>
+                    <td>@item.Date.ToShortDateString()</td>
+                    <td>@item.RecipeName</td>
+                    <td>
+                        <span class="badge @(item.IsCooked ? "bg-success" : "bg-warning")">
+                            @(item.IsCooked ? "Приготовлено" : "Запланировано")
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveFromMenu(item.RecipeId, item.Date)">Удалить</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <div class="alert alert-info">Меню пока пусто. Добавьте блюда!</div>
+}
+
+@code {
+    List<Recipe> AllRecipes = new();
+    List<MenuItem> MenuItems = new();
+    int SelectedRecipeId = 0;
+    DateTime SelectedDate = DateTime.Now;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AllRecipes = await RecipeService!.GetRecipesAsync();
+        // Загружаем запланированные блюда (из рецептов с PlannedDate)
+        MenuItems = AllRecipes
+            .Where(r => r.PlannedDate.HasValue)
+            .Select(r => new MenuItem
+            {
+                RecipeId = r.Id,
+                RecipeName = r.Name,
+                Date = r.PlannedDate!.Value,
+                IsCooked = r.IsCooked
+            })
+            .ToList();
+    }
+
+    async Task AddToMenu()
+    {
+        if (SelectedRecipeId > 0)
+        {
+            var recipe = AllRecipes.FirstOrDefault(r => r.Id == SelectedRecipeId);
+            if (recipe != null)
+            {
+                recipe.PlannedDate = SelectedDate;
+                await RecipeService!.SaveAsync(recipe);
+                MenuItems.Add(new MenuItem
+                {
+                    RecipeId = recipe.Id,
+                    RecipeName = recipe.Name,
+                    Date = SelectedDate,
+                    IsCooked = recipe.IsCooked
+                });
+                SelectedRecipeId = 0;
+            }
+        }
+    }
+
+    async Task RemoveFromMenu(int recipeId, DateTime date)
+    {
+        var recipe = AllRecipes.FirstOrDefault(r => r.Id == recipeId);
+        if (recipe != null)
+        {
+            recipe.PlannedDate = null;
+            await RecipeService!.SaveAsync(recipe);
+            MenuItems.RemoveAll(m => m.RecipeId == recipeId && m.Date == date);
+        }
+    }
+
+    class MenuItem
+    {
+        public int RecipeId { get; set; }
+        public string RecipeName { get; set; } = "";
+        public DateTime Date { get; set; }
+        public bool IsCooked { get; set; }
+    }
+}
