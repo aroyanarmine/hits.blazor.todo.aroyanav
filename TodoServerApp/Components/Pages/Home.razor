@@ -1,7 +1,41 @@
 ﻿@page "/"
+@inject IRecipeService? RecipeService
 
 <PageTitle>Кулинарная книга</PageTitle>
 
 <h1>Мои рецепты</h1>
 
-Здесь будет список моих рецептов
+@if (Loading)
+{
+    <p>Загрузка...</p>
+}
+else
+{
+    <div class="row">
+        @foreach (var recipe in Recipes)
+        {
+            <div class="col-4 mb-3">
+                <div class="card">
+                    <div class="card-header">@recipe.Name</div>
+                    <div class="card-body">
+                        <h5 class="card-title">@recipe.Description</h5>
+                        <p class="card-text">Добавлен: @recipe.CreatedDate.ToShortDateString()</p>
+                        <p class="card-text">Ингредиенты: @string.Join(", ", recipe.Ingredients.Select(i => i.Name))</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    bool Loading = true;
+    List<Recipe> Recipes = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Recipes = await RecipeService!.GetRecipesAsync();
+        Loading = false;
+    }
+}
