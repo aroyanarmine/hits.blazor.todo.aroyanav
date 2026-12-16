@@ -1,0 +1,76 @@
+﻿@page "/recipes"
+@rendermode InteractiveServer
+@inject IRecipeService? RecipeService
+
+<PageTitle>Все рецепты</PageTitle>
+
+<h1>Все рецепты</h1>
+
+<div class="row m-2">
+    <div class="col-6">
+        <input class="form-control" placeholder="Поиск по ингредиенту..."
+               value="@Search" @oninput="OnSearch" />
+    </div>
+</div>
+
+@if (Loading)
+{
+    <p>Загрузка...</p>
+}
+else if (Recipes.Count == 0)
+{
+    <p class="text-muted m-2">Ничего не найдено</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Название</th>
+                <th>Описание</th>
+                <th>Ингредиенты</th>
+                <th>Дата добавления</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var recipe in Recipes)
+            {
+                <tr>
+                    <td>@recipe.Name</td>
+                    <td>@recipe.Description</td>
+                    <td>@string.Join(", ", recipe.Ingredients.Select(i => i.Name))</td>
+                    <td>@recipe.CreatedDate.ToShortDateString()</td>
+                    <td><a href="@($"recipes/{recipe.Id}")">Подробнее</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    bool Loading = true;
+    List<Recipe> All = new();          // полный список (для сброса поиска)
+    List<Recipe> Recipes = new();      // то, что сейчас показано в таблице
+    string Search = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        All = await RecipeService!.GetRecipesAsync();
+        Recipes = All;
+        Loading = false;
+    }
+
+    async Task OnSearch(ChangeEventArgs e)
+    {
+        Search = e.Value?.ToString() ?? "";
+        if (string.IsNullOrWhiteSpace(Search))
+        {
+            Recipes = All;             // поле пустое — показываем все
+        }
+        else
+        {
+            Recipes = await RecipeService!.SearchByIngredientAsync(Search);
+        }
+    }
+}

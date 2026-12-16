@@ -1,0 +1,32 @@
+﻿@page "/recipes/{Id:int}"
+@inject IRecipeService? RecipeService
+
+<PageTitle>Рецепт</PageTitle>
+
+@if (Recipe is null)
+{
+    <p>Загрузка...</p>
+}
+else
+{
+    <h1>@Recipe.Name</h1>
+    <p>@Recipe.Description</p>
+    <p><strong>Ингредиенты:</strong></p>
+    <ul>
+        @foreach (var ing in Recipe.Ingredients)
+        {
+            <li>@ing.Name — @ing.Quantity @ing.Unit</li>
+        }
+    </ul>
+    <a class="btn btn-secondary" href="recipes">← Назад к списку</a>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    Recipe? Recipe;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Recipe = await RecipeService!.GetRecipeAsync(Id);
+    }
+}
